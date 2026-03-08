@@ -1,0 +1,20 @@
+﻿{
+  "name": "@sports-centre/scoring",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo scoring-lint",
+    "test": "echo scoring-test"
+  },
+  "dependencies": {
+    "@sports-centre/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^3.0.8"
+  }
+}

@@ -1,0 +1,260 @@
+﻿generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MeetType {
+  SWIMMING
+  ATHLETICS
+  CROSS_COUNTRY
+  GENERIC
+}
+
+enum VisibilityMode {
+  LIVE
+  DELAYED
+  MANUAL_PUBLISH
+  HIDDEN
+}
+
+enum ResultStatus {
+  DNS
+  DNF
+  DSQ
+  OK
+  PARTICIPATION_ONLY
+}
+
+model Organisation {
+  id        String   @id @default(cuid())
+  name      String
+  timezone  String
+  logoUrl   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  houses         House[]
+  categories     Category[]
+  students       Student[]
+  meets          Meet[]
+  scoringSchemes ScoringScheme[]
+  schoolRecords  SchoolRecord[]
+}
+
+model House {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  colour         String
+  abbreviation   String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  students     Student[]
+
+  @@index([organisationId])
+}
+
+model Category {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  type           String
+  minAge         Int?
+  maxAge         Int?
+  minGrade       Int?
+  maxGrade       Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId])
+}
+
+model Student {
+  id             String   @id @default(cuid())
+  organisationId String
+  firstName      String
+  lastName       String
+  gender         String
+  dateOfBirth    DateTime
+  yearLevel      Int
+  houseId        String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  house        House         @relation(fields: [houseId], references: [id], onDelete: Restrict)
+  registrations Registration[]
+  results       Result[]
+
+  @@index([organisationId])
+  @@index([houseId])
+}
+
+model ScoringScheme {
+  id                String   @id @default(cuid())
+  organisationId    String
+  name              String
+  type              String
+  configurationJson Json
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  meets        Meet[]
+
+  @@index([organisationId])
+}
+
+model Meet {
+  id                 String         @id @default(cuid())
+  organisationId     String
+  name               String
+  type               MeetType
+  startDate          DateTime
+  endDate            DateTime
+  venue              String
+  visibilityMode     VisibilityMode
+  status             String
+  publicResultsCode  String?        @unique
+  scoringSchemeId    String
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  organisation Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  scoringScheme ScoringScheme @relation(fields: [scoringSchemeId], references: [id], onDelete: Restrict)
+  events        Event[]
+  registrations Registration[]
+  houseSummaries HousePointsSummary[]
+  championSummaries ChampionSummary[]
+  recordAlerts RecordAlert[]
+
+  @@index([organisationId])
+  @@index([scoringSchemeId])
+}
+
+model Event {
+  id                 String   @id @default(cuid())
+  meetId             String
+  name               String
+  discipline         String
+  isRelay            Boolean  @default(false)
+  isTeamEvent        Boolean  @default(false)
+  numAttempts        Int      @default(1)
+  attemptAggregation String   @default("best")
+  status             String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  meet    Meet    @relation(fields: [meetId], references: [id], onDelete: Cascade)
+  results Result[]
+
+  @@index([meetId])
+}
+
+model Registration {
+  id                 String   @id @default(cuid())
+  meetId             String
+  eventId            String
+  studentId          String
+  source             String
+  status             String
+  registeredAt       DateTime @default(now())
+  registeredByUserId String?
+
+  meet    Meet    @relation(fields: [meetId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([meetId])
+  @@index([eventId])
+  @@index([studentId])
+}
+
+model Result {
+  id               String       @id @default(cuid())
+  meetId           String
+  eventId          String
+  studentId        String
+  rawPerformance   String?
+  performanceValue Float?
+  performanceUnit  String?
+  status           ResultStatus
+  place            Int?
+  pointsAwarded    Float        @default(0)
+  isNewRecord      Boolean      @default(false)
+  enteredAt        DateTime     @default(now())
+
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([meetId])
+  @@index([eventId])
+  @@index([studentId])
+}
+
+model SchoolRecord {
+  id               String   @id @default(cuid())
+  organisationId   String
+  eventId          String
+  performanceValue Float
+  performanceUnit  String
+  studentName      String
+  achievedAt       DateTime
+  createdAt        DateTime @default(now())
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId])
+  @@index([eventId])
+}
+
+model RecordAlert {
+  id             String   @id @default(cuid())
+  meetId         String
+  eventId        String
+  studentId      String
+  oldRecordValue Float
+  newRecordValue Float
+  performanceUnit String
+  createdAt      DateTime @default(now())
+
+  meet Meet @relation(fields: [meetId], references: [id], onDelete: Cascade)
+
+  @@index([meetId])
+  @@index([eventId])
+}
+
+model HousePointsSummary {
+  id          String   @id @default(cuid())
+  meetId      String
+  houseId     String
+  totalPoints Float
+  rank        Int
+  updatedAt   DateTime @updatedAt
+
+  meet Meet @relation(fields: [meetId], references: [id], onDelete: Cascade)
+
+  @@index([meetId])
+  @@index([houseId])
+}
+
+model ChampionSummary {
+  id          String   @id @default(cuid())
+  meetId      String
+  studentId   String
+  totalPoints Float
+  rank        Int
+  updatedAt   DateTime @updatedAt
+
+  meet Meet @relation(fields: [meetId], references: [id], onDelete: Cascade)
+
+  @@index([meetId])
+  @@index([studentId])
+}
